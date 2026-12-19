@@ -73,6 +73,13 @@ function draw(t){
     x.restore();
     if(fly<0.15)tape(ex,ey-62,rot);
   }
+  // pile labels redrawn on top of landed cards
+  for(const P of PILES){
+    if(seg(t,P.pop,P.pop+0.3)<1)continue;
+    x.font='900 36px Montserrat, Arial';x.textAlign='center';
+    x.lineWidth=7;x.strokeStyle='rgba(30,22,14,.85)';x.fillStyle='#fff';
+    x.strokeText(P.n,P.x+150,P.y+34);x.fillText(P.n,P.x+150,P.y+34);
+  }
   // title cutout letters + final
   x.textAlign='center';
   const tp=eob(seg(t,0,0.5));
@@ -80,7 +87,7 @@ function draw(t){
   const rp=eob(seg(t,8.6,9.0));
   if(rp>0){x.save();x.globalAlpha=1-seg(t,10.05,10.4);x.translate(340,600);x.rotate(-0.03);x.scale(rp,rp);const pts=jagRect(430,74,6,999);x.fillStyle='#2ea36b';x.beginPath();x.moveTo(pts[0][0]-215,pts[0][1]-37);for(let i=1;i<pts.length;i++)x.lineTo(pts[i][0]-215,pts[i][1]-37);x.closePath();x.fill();x.strokeStyle='#2b2118';x.lineWidth=3;x.stroke();x.fillStyle='#fff';x.font='800 30px Montserrat, Arial';x.fillText('AI DRAFT — YOU SEND',0,11);x.restore();}
   const fp=eob(seg(t,10.15,10.6));
-  if(fp>0){x.save();x.translate(640,672);x.scale(fp,fp);x.fillStyle='#2b2118';x.font='900 64px Montserrat, Arial';x.fillText('3 PILES. DONE.',0,0);x.restore();}
+  if(fp>0){x.save();x.translate(360,672);x.scale(fp,fp);x.fillStyle='#2b2118';x.font='900 64px Montserrat, Arial';x.fillText('3 PILES. DONE.',0,0);x.restore();}
 }
 window.renderAt=async(t)=>{draw(t)};
 window.__ready=true;

@@ -29,9 +29,9 @@ function draw(t){
   POOLS.forEach((P,i)=>{
     const arrived=DROPS.filter(d=>d.pile===i&&seg(t,d.delay,d.delay+d.dur)>=1).length;
     const grow=eoc(seg(t,P.pop-0.6,P.pop+0.4));
-    const r=(34+arrived*20)*Math.max(0.15,grow);
+    const r=(30+arrived*15)*Math.max(0.15,grow);
     goo.fillStyle=P.col;
-    goo.beginPath();goo.ellipse(P.cx,575,r*1.7,r*0.7,0,0,7);goo.fill();
+    goo.beginPath();goo.ellipse(P.cx,575,r*1.35,r*0.7,0,0,7);goo.fill();
     goo.beginPath();goo.ellipse(P.cx,560,r*1.25,r*0.55,0,0,7);goo.fill();
   });
   // droplets
