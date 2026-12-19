@@ -1,0 +1,90 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800;900&display=swap" rel="stylesheet">
+<style>html,body{margin:0;height:100%;background:#efe6d0;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c" width="1280" height="720"></canvas>
+<script>
+const cv=document.getElementById('c'), x=cv.getContext('2d');
+window.DEMO={width:1280,height:720,fps:30,duration:11.5,workers:2};
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const seg=(t,a,b)=>clamp01((t-a)/(b-a));
+const eoc=v=>{v=clamp01(v);return 1-Math.pow(1-v,3)};
+const eob=v=>{v=clamp01(v);const s=1.8;return 1+(s+1)*Math.pow(v-1,3)+s*Math.pow(v-1,2)};
+const lerp=(a,b,t)=>a+(b-a)*t;
+function rng(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return (s-1)/2147483646}}
+function jagRect(w,h,r,seed){
+  const R=rng(seed),pts=[];const step=26;
+  const edge=(x0,y0,x1,y1)=>{const n=Math.max(2,Math.round(Math.hypot(x1-x0,y1-y0)/step));for(let i=0;i<n;i++)pts.push([lerp(x0,x1,i/n)+(R()-0.5)*r,lerp(y0,y1,i/n)+(R()-0.5)*r])};
+  edge(0,0,w,0);edge(w,0,w,h);edge(w,h,0,h);edge(0,h,0,0);return pts;
+}
+function drawJag(pts,cx,cy,rot,fill,stroke){
+  x.save();x.translate(cx,cy);x.rotate(rot);x.beginPath();
+  x.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)x.lineTo(pts[i][0],pts[i][1]);x.closePath();
+  x.fillStyle='rgba(60,45,25,.25)';x.save();x.translate(7,9);x.fill();x.restore();
+  x.fillStyle=fill;x.fill();if(stroke){x.strokeStyle=stroke;x.lineWidth=3;x.stroke()}
+  x.restore();
+}
+function tape(cx,cy,rot){
+  x.save();x.translate(cx,cy);x.rotate(rot);x.fillStyle='rgba(255,214,90,.75)';
+  x.fillRect(-52,-13,104,26);x.strokeStyle='rgba(120,90,20,.35)';x.strokeRect(-52,-13,104,26);x.restore();
+}
+const CARDS=[];
+{const R=rng(77);const data=[['BIG SALE!','50% off shoes',2],['Cake?','tomorrow 10am',0],['Invoice','send again?',1],['Price list','new supplier',1],['Order!','2 cakes Sat',0],['Sale ends','today only',2],['Delivery','photo inside',1],['Reminder','close at 6',0],['Hello','special offer',2]];
+ for(let i=0;i<9;i++)CARDS.push({t:data[i][0],s:data[i][1],pile:data[i][2],sx:120+R()*260,sy:200+R()*330,srot:(R()-0.5)*0.35,seed:100+i*13,delay:2.2+i*0.5,dur:1.7});}
+const PILES=[{x:820,y:170,c:'#e84a3c',n:'URGENT',pop:3.3},{x:820,y:350,c:'#f2a81d',n:'LATER',pop:5.3},{x:820,y:530,c:'#7a8aa0',n:'IGNORE',pop:7.3}];
+function bgPaper(){
+  x.fillStyle='#efe6d0';x.fillRect(0,0,1280,720);
+  const R=rng(5);
+  for(let i=0;i<900;i++){x.fillStyle=`rgba(120,100,60,${0.05+R()*0.08})`;x.fillRect(R()*1280,R()*720,2,2)}
+  const strips=[['#d9a441',-80,90,7.0,0.10],['#3f7f7a',980,640,-0.06,0.12],['#b3543f',60,660,0.04,0.10]];
+  for(const [c,sx,sy,rot,sc] of strips){
+    x.save();x.translate(sx,sy);x.rotate(rot);x.globalAlpha=sc+0.85;x.fillStyle=c;x.fillRect(0,0,420,64);x.restore();x.globalAlpha=1;
+  }
+}
+function draw(t){
+  bgPaper();
+  // pile boards (pinned paper squares) pop in
+  for(const P of PILES){
+    const p=eob(seg(t,P.pop-0.9,P.pop-0.4));if(p<=0)continue;
+    x.save();x.translate(P.x+150,P.y+62);x.rotate((P.x%7-3)*0.01);x.scale(p,p);
+    const pts=jagRect(300,124,7,P.x);
+    x.beginPath();x.moveTo(pts[0][0]-150,pts[0][1]-62);for(let i=1;i<pts.length;i++)x.lineTo(pts[i][0]-150,pts[i][1]-62);x.closePath();
+    x.fillStyle=P.c;x.fill();x.strokeStyle='#2b2118';x.lineWidth=3;x.stroke();
+    x.fillStyle='#fff';x.font='900 40px Montserrat, Arial';x.textAlign='center';x.fillText(P.n,0,6);
+    x.restore();
+    tape(P.x+150,P.y+8,-0.1);
+  }
+  // scissors dashed cut line sweeps at 2s
+  const cp=seg(t,1.9,2.7);
+  if(cp>0){x.save();x.strokeStyle='#2b2118';x.lineWidth=3;x.setLineDash([12,9]);x.beginPath();x.moveTo(70,150);x.lineTo(70+560*cp,150);x.stroke();x.restore();
+    x.font='900 30px Montserrat, Arial';x.fillStyle='#2b2118';x.fillText('✂',70+560*cp,142);}
+  // cards
+  for(const c of CARDS){
+    const pin=eob(seg(t,c.delay*0.32,c.delay*0.32+0.45)); if(pin<=0)continue;
+    const fly=eoc(seg(t,c.delay,c.delay+c.dur));
+    const P=PILES[c.pile];
+    const ex=lerp(c.sx,P.x+24+(c.seed%3)*18,fly);
+    const ey=lerp(c.sy,P.y+58+((c.seed>>2)%2)*44,fly)-Math.sin(fly*Math.PI)*90;
+    const rot=lerp(c.srot,(c.pile-1)*0.03,fly);
+    const sc=lerp(1,0.82,fly)*(0.6+0.4*pin);
+    x.save();x.translate(ex,ey);x.rotate(rot);x.scale(sc,sc);
+    const pts=jagRect(250,118,6,c.seed);
+    x.beginPath();x.moveTo(pts[0][0]-125,pts[0][1]-59);for(let i=1;i<pts.length;i++)x.lineTo(pts[i][0]-125,pts[i][1]-59);x.closePath();
+    x.fillStyle='rgba(60,45,25,.22)';x.save();x.translate(6,8);x.fill();x.restore();
+    x.fillStyle='#fffdf4';x.fill();x.strokeStyle='#2b2118';x.lineWidth=3;x.stroke();
+    x.fillStyle='#2b2118';x.textAlign='left';x.font='800 27px Montserrat, Arial';x.fillText(c.t,-108,-12);
+    x.font='600 23px Montserrat, Arial';x.fillStyle='#6b5d49';x.fillText(c.s,-108,24);
+    x.restore();
+    if(fly<0.15)tape(ex,ey-62,rot);
+  }
+  // title cutout letters + final
+  x.textAlign='center';
+  const tp=eob(seg(t,0,0.5));
+  if(tp>0){x.save();x.translate(640,78);x.scale(tp,tp);x.fillStyle='#2b2118';x.font='900 58px Montserrat, Arial';x.fillText('TOO MANY EMAILS?',0,0);x.restore();}
+  const rp=eob(seg(t,8.6,9.0));
+  if(rp>0){x.save();x.translate(430,650);x.rotate(-0.03);x.scale(rp,rp);const pts=jagRect(430,74,6,999);x.fillStyle='#2ea36b';x.beginPath();x.moveTo(pts[0][0]-215,pts[0][1]-37);for(let i=1;i<pts.length;i++)x.lineTo(pts[i][0]-215,pts[i][1]-37);x.closePath();x.fill();x.strokeStyle='#2b2118';x.lineWidth=3;x.stroke();x.fillStyle='#fff';x.font='800 30px Montserrat, Arial';x.fillText('AI DRAFT — YOU SEND',0,11);x.restore();}
+  const fp=eob(seg(t,10.15,10.6));
+  if(fp>0){const word='3 PILES. DONE.';x.font='900 62px Montserrat, Arial';[...word].forEach((ch,i)=>{const p=eob(seg(t,10.15+i*0.04,10.45+i*0.04));if(p<=0)return;const wdt=x.measureText(ch).width;x.save();x.translate(640-(word.length*34)+i*68,668);x.rotate((i%3-1)*0.05);x.scale(p,p);x.fillStyle=i%3?'#2b2118':'#e84a3c';x.fillText(ch,0,0);x.restore();});}
+}
+window.renderAt=async(t)=>{draw(t)};
+window.__ready=true;
+</script></body></html>

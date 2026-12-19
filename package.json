@@ -1,0 +1,12 @@
+{
+  "name": "phoneai-mg-styles",
+  "private": true,
+  "description": "PhoneAI Lab style samples in MG motion-design engines (isometric, HUD, collage, liquid, aurora glass), rendered on GitHub Actions.",
+  "scripts": {
+    "render": "node harness/render.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "25.12.0",
+    "three": "0.186.1"
+  }
+}

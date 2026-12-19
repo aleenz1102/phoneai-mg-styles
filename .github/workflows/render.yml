@@ -1,0 +1,48 @@
+name: render-phoneai-styles
+on:
+  workflow_dispatch:
+    inputs:
+      demos:
+        description: 'JSON list of demo folders'
+        default: '["phoneai-isometric","phoneai-hud","phoneai-collage","phoneai-liquid","phoneai-aurora"]'
+      mode:
+        description: 'stills or full'
+        default: 'stills'
+        type: choice
+        options: [stills, full]
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        demo: ${{ fromJSON(inputs.demos) }}
+    env:
+      MG_GPU_ARGS: "--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --no-sandbox --disable-gpu-watchdog --disable-gpu-process-crash-limit"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install deps + Chrome
+        run: |
+          npm install --no-audit --no-fund
+          npx --yes @puppeteer/browsers install chrome@stable --path "$RUNNER_TEMP/chrome"
+          echo "MG_CHROME=$(find $RUNNER_TEMP/chrome -name chrome -type f | head -1)" >> $GITHUB_ENV
+          which ffmpeg google-chrome chromium 2>/dev/null; ffmpeg -version | head -1
+      - name: Audio (voice + pad)
+        run: |
+          mkdir -p demos/${{ matrix.demo }}/out
+          python3 scripts/make_audio.py --voice assets/voice12.wav --out demos/${{ matrix.demo }}/out/audio.wav
+      - name: Render stills
+        if: ${{ inputs.mode == 'stills' }}
+        run: node harness/render.mjs demos/${{ matrix.demo }} --stills 0.5,2.5,4.5,6.5,8.8,10.8
+      - name: Render full
+        if: ${{ inputs.mode == 'full' }}
+        run: node harness/render.mjs demos/${{ matrix.demo }} --workers 2 --crf 17
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.demo }}-${{ inputs.mode }}
+          path: demos/${{ matrix.demo }}/out/
+          retention-days: 7

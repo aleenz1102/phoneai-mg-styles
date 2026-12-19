@@ -1,0 +1,83 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800;900&display=swap" rel="stylesheet">
+<style>html,body{margin:0;height:100%;background:#0d1526;overflow:hidden}canvas{position:absolute;inset:0}
+#goo{filter:blur(7px) contrast(24) saturate(1.25)}</style></head>
+<body><canvas id="goo" width="1280" height="720"></canvas><canvas id="top" width="1280" height="720"></canvas>
+<script>
+const goo=document.getElementById('goo').getContext('2d'), x=document.getElementById('top').getContext('2d');
+window.DEMO={width:1280,height:720,fps:30,duration:11.5,workers:2};
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const seg=(t,a,b)=>clamp01((t-a)/(b-a));
+const eoc=v=>{v=clamp01(v);return 1-Math.pow(1-v,3)};
+const eio=v=>{v=clamp01(v);return v<0.5?2*v*v:1-Math.pow(-2*v+2,2)/2};
+const eob=v=>{v=clamp01(v);const s=1.8;return 1+(s+1)*Math.pow(v-1,3)+s*Math.pow(v-1,2)};
+const lerp=(a,b,t)=>a+(b-a)*t;
+function rng(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return (s-1)/2147483646}}
+const POOLS=[
+ {cx:300,col:'#e84a3c',name:'URGENT',sub:'answer today',pop:3.4},
+ {cx:640,col:'#f2a81d',name:'LATER',sub:'it can wait',pop:5.4},
+ {cx:980,col:'#8a9baE',name:'IGNORE',sub:'ads and noise',pop:7.4},
+];
+const DROPS=[];
+{const R=rng(31);const order=[0,1,2,0,1,2,0,1,2,0,2,1];
+ for(let i=0;i<12;i++)DROPS.push({pile:order[i],jx:(R()-0.5)*150,jy:(R()-0.5)*110,r:20+R()*14,delay:2.1+i*0.48,dur:2.1});}
+function bez(p0,p1,p2,t){const u=1-t;return [u*u*p0[0]+2*u*t*p1[0]+t*t*p2[0], u*u*p0[1]+2*u*t*p1[1]+t*t*p2[1]]}
+function draw(t){
+  // goo layer: dark bg must be opaque for contrast filter to work as goo
+  goo.fillStyle='#0d1526';goo.fillRect(0,0,1280,720);
+  // pool basins (liquid)
+  POOLS.forEach((P,i)=>{
+    const arrived=DROPS.filter(d=>d.pile===i&&seg(t,d.delay,d.delay+d.dur)>=1).length;
+    const grow=eoc(seg(t,P.pop-0.6,P.pop+0.4));
+    const r=(26+arrived*16)*Math.max(0.15,grow);
+    goo.fillStyle=P.col;
+    goo.beginPath();goo.ellipse(P.cx,610,r*1.7,r*0.62,0,0,7);goo.fill();
+    goo.beginPath();goo.ellipse(P.cx,596,r*1.25,r*0.5,0,0,7);goo.fill();
+  });
+  // droplets
+  for(const d of DROPS){
+    const P=POOLS[d.pile];
+    const start=[300+d.jx,210+d.jy];
+    const appear=eoc(seg(t,d.delay-1.6,d.delay-0.8));
+    if(appear<=0)continue;
+    const p=eio(seg(t,d.delay,d.delay+d.dur));
+    let pos;
+    if(p<=0){pos=[start[0]+Math.sin(t*3+d.jx)*7, start[1]+Math.cos(t*2.6+d.jy)*6];}
+    else{
+      const ctrl=[640,300];
+      const end=[P.cx+(d.jx%70),585];
+      pos=bez(start,ctrl,end,p);
+      // stream neck wobble
+      pos[1]+=Math.sin(t*6+d.jx)*3*(1-p);
+    }
+    const r=d.r*(0.4+0.6*appear)*(1-0.35*p);
+    goo.fillStyle=P.col;
+    goo.beginPath();goo.arc(pos[0],pos[1],r,0,7);goo.fill();
+    // trail droplet behind
+    if(p>0.05&&p<0.95){const bp=bez(start,[640,300],[P.cx,585],Math.max(0,p-0.12));goo.beginPath();goo.arc(bp[0],bp[1],r*0.7,0,7);goo.fill();}
+  }
+  // messy source blob at start shrinks as drops leave
+  const src=1-seg(t,2.1,8.5)*0.75;
+  goo.fillStyle='#31456e';
+  goo.beginPath();goo.ellipse(300,210,120*src,84*src,0.3,0,7);goo.fill();
+  // top layer: bowls outline, labels, titles
+  x.clearRect(0,0,1280,720);
+  x.textAlign='center';
+  POOLS.forEach((P,i)=>{
+    x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=5;
+    x.beginPath();x.arc(P.cx,600,150,0.15*Math.PI,0.85*Math.PI);x.stroke();
+    const s=eob(seg(t,P.pop,P.pop+0.45));
+    if(s>0){x.save();x.translate(P.cx,690);x.scale(s,s);x.fillStyle='#fff';x.font='900 38px Montserrat, Arial';x.fillText(P.name,0,0);x.font='600 24px Montserrat, Arial';x.fillStyle='rgba(255,255,255,.75)';x.fillText(P.sub,0,32);x.restore();}
+  });
+  const tp=eob(seg(t,0,0.5));
+  if(tp>0){x.save();x.translate(640,72);x.scale(tp,tp);x.fillStyle='#ffc91f';x.font='900 54px Montserrat, Arial';x.fillText('TOO MANY EMAILS?',0,0);x.restore();}
+  x.fillStyle='rgba(255,255,255,.85)';x.font='800 26px Montserrat, Arial';
+  x.fillText('YOUR INBOX',300,140);
+  const rp=eob(seg(t,8.6,9.0));
+  if(rp>0){x.save();x.translate(640,120);x.scale(rp,rp);x.fillStyle='#2ea36b';x.beginPath();x.roundRect(-230,-30,460,58,29);x.fill();x.fillStyle='#fff';x.font='800 28px Montserrat, Arial';x.fillText('AI DRAFT — YOU SEND',0,10);x.restore();}
+  const fp=eob(seg(t,10.15,10.6));
+  if(fp>0){x.save();x.translate(640,360);x.scale(fp,fp);x.fillStyle='#fff';x.font='900 64px Montserrat, Arial';x.fillText('3 PILES. DONE.',0,0);x.restore();}
+}
+window.renderAt=async(t)=>{draw(t)};
+window.__ready=true;
+</script></body></html>

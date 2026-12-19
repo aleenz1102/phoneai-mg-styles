@@ -1,0 +1,127 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800;900&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<style>html,body{margin:0;height:100%;background:#04060c;overflow:hidden}canvas{display:block}</style></head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+window.DEMO={width:1280,height:720,fps:30,duration:11.5,workers:2};
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const seg=(t,a,b)=>clamp01((t-a)/(b-a));
+const eoc=v=>{v=clamp01(v);return 1-Math.pow(1-v,3)};
+const eob=v=>{v=clamp01(v);const s=1.7;return 1+(s+1)*Math.pow(v-1,3)+s*Math.pow(v-1,2)};
+const lerp=(a,b,t)=>a+(b-a)*t;
+function rng(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return (s-1)/2147483646}}
+const R=rng(99);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(1280,720);renderer.setPixelRatio(1);
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x04060c);scene.fog=new THREE.Fog(0x04060c,16,34);
+const camera=new THREE.PerspectiveCamera(55,1280/720,0.1,100);
+// lights (basic materials mostly ignore, core uses basic wireframe)
+const grid=new THREE.GridHelper(44,44,0x11616e,0x0d2f3a);grid.position.set(0,-2.4,-7);scene.add(grid);
+// particles
+{const n=420,pos=new Float32Array(n*3);for(let i=0;i<n;i++){pos[i*3]=(R()-0.5)*26;pos[i*3+1]=R()*9-2;pos[i*3+2]=-4-R()*14;}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const pts=new THREE.Points(g,new THREE.PointsMaterial({color:0x2dd4bf,size:0.06,transparent:true,opacity:0.8}));pts.name='particles';scene.add(pts);}
+// email textures
+function emailTex(title,sub,accent){
+  const c=document.createElement('canvas');c.width=512;c.height=320;const g=c.getContext('2d');
+  g.fillStyle='#eef3fa';g.beginPath();g.roundRect(6,6,500,308,26);g.fill();
+  g.fillStyle=accent;g.beginPath();g.roundRect(6,6,500,64,26);g.fill();
+  g.fillStyle='#fff';g.font='800 34px Montserrat, Arial';g.fillText(title,34,52);
+  g.fillStyle='#5b6b82';for(let i=0;i<4;i++)g.fillRect(34,104+i*44,430-(i%2)*120,17);
+  g.fillStyle='#22304a';g.font='600 27px Montserrat, Arial';g.fillText(sub,34,292);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
+}
+function textPlane(text,w,h,color='#ffffff',bg=null,fontPx=100){
+  const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);
+  const g=c.getContext('2d');
+  if(bg){g.fillStyle=bg;g.beginPath();g.roundRect(0,0,c.width,c.height,42);g.fill();}
+  g.font=`900 ${fontPx}px Montserrat, Arial`;g.textAlign='center';g.textBaseline='middle';
+  g.shadowColor='rgba(45,212,191,.8)';g.shadowBlur=18;g.fillStyle=color;g.fillText(text,c.width/2,c.height/2+4);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));
+  return m;
+}
+// core wireframe
+const core=new THREE.Mesh(new THREE.IcosahedronGeometry(0.85,1),new THREE.MeshBasicMaterial({color:0x2dd4bf,wireframe:true,transparent:true,opacity:0.95}));
+core.position.set(0,2.7,-1.2);scene.add(core);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.35,0.035,10,72),new THREE.MeshBasicMaterial({color:0xffc91f,transparent:true,opacity:0}));
+ring.position.copy(core.position);ring.rotation.x=Math.PI/2.4;scene.add(ring);
+// pile zones
+const PILES=[
+ {x:-4.4,c:0xe84a3c,name:'URGENT',pop:3.3},
+ {x:0,c:0xf2a81d,name:'LATER',pop:5.3},
+ {x:4.4,c:0x8a9bae,name:'IGNORE',pop:7.3},
+];
+const brackets=[];
+for(const P of PILES){
+  const grp=new THREE.Group();grp.position.set(P.x,-0.7,0.4);
+  const col=new THREE.Color(P.c);
+  const pts=[];
+  const W2=2.35,H2=1.75,L=0.55;
+  for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
+    pts.push(new THREE.Vector3(sx*W2,sy*H2,0),new THREE.Vector3(sx*(W2-L),sy*H2,0));
+    pts.push(new THREE.Vector3(sx*W2,sy*H2,0),new THREE.Vector3(sx*W2,sy*(H2-L*0.68),0));
+  }
+  const g=new THREE.BufferGeometry().setFromPoints(pts);
+  const lines=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:0}));
+  grp.add(lines);scene.add(grp);
+  const lab=textPlane(P.name,3.4,0.72,'#ffffff',null,120);
+  lab.position.set(P.x,1.55,0.4);scene.add(lab);
+  brackets.push({grp,lines,lab,P});
+}
+// emails
+const subjects=[['Cake tomorrow?','Customer · today',0],['Price list','Supplier · new',1],['BIG SALE','Ads · promo',2],['2 cakes Sat','Order · new',0],['Invoice again?','Office · help',1],['Special offer','Ads · promo',2],['Reminder: close 6','Shop · today',0],['Delivery photo','Courier · done',1],['Weekend deal','Ads · promo',2]];
+const accents=['#e84a3c','#f2a81d','#7a8aa0'];
+const emails=[];
+subjects.forEach((s,i)=>{
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(2.3,1.44),new THREE.MeshBasicMaterial({map:emailTex(s[0],s[1],accents[s[2]]),transparent:true}));
+  const P=PILES[s[2]];const slot=i%3;
+  const start=new THREE.Vector3(-5.6+(R()-0.5)*2.4, 1.9+(R()-0.5)*2.6, -1-R()*2);
+  const end=new THREE.Vector3(P.x+(slot-1)*0.42, -1.35+Math.floor(i/3)*0.42, 0.2+slot*0.12);
+  scene.add(m);
+  emails.push({m,start,end,delay:2.3+i*0.5,dur:1.9,rot:(R()-0.5)*0.9});
+});
+// title / reply / final labels
+const title=textPlane('TOO MANY EMAILS?',7.5,1.0,'#ffc91f');title.position.set(0,4.35,-1);scene.add(title);
+const reply=textPlane('AI DRAFT — YOU SEND',6.4,0.85,'#7CFFB2');reply.position.set(0,-3.15,0.5);scene.add(reply);
+const fin=textPlane('3 PILES. DONE.',7.2,1.05,'#ffffff');fin.position.set(0,3.55,-0.5);scene.add(fin);
+const V=new THREE.Vector3();
+function draw(t){
+  camera.position.set(Math.sin(t*0.35)*0.5, lerp(3.7,3.0,eoc(seg(t,0,11))), lerp(13,11.2,eoc(seg(t,0,11))));
+  camera.lookAt(0,0.5,-1);
+  grid.position.z=-7+((t*1.1)%1);
+  const pts=scene.getObjectByName('particles'); if(pts)pts.rotation.y=t*0.02;
+  core.rotation.set(t*0.7,t*0.9,0);
+  const pulse=1+0.08*Math.sin(t*4)+0.25*Math.max(...PILES.map(P=>seg(t,P.pop,P.pop+0.25)*(1-seg(t,P.pop+0.25,P.pop+0.9))));
+  core.scale.setScalar(pulse);
+  core.material.color.setHex(t>8.6?0x2ea36b:0x2dd4bf);
+  const rp=seg(t,2.2,3.4);
+  ring.scale.setScalar(0.4+rp*2.4);ring.material.opacity=0.85*(1-rp*0.85);ring.visible=rp<1;
+  for(const b of brackets){
+    const p=eob(seg(t,b.P.pop,b.P.pop+0.45));
+    b.lines.material.opacity=0.95*eoc(seg(t,b.P.pop,b.P.pop+0.3));
+    b.grp.scale.setScalar(Math.max(0.01,p));
+    b.lab.scale.setScalar(Math.max(0.01,p));
+    b.lab.material.opacity=eoc(seg(t,b.P.pop,b.P.pop+0.3));
+  }
+  for(const e of emails){
+    const a=eoc(seg(t,e.delay-1.4,e.delay-0.6));
+    const f=seg(t,e.delay,e.delay+e.dur); const fe=f<0.5?2*f*f:1-Math.pow(-2*f+2,2)/2;
+    e.m.position.lerpVectors(e.start,e.end,fe);
+    e.m.position.y+=Math.sin(fe*Math.PI)*1.5;
+    e.m.rotation.set(lerp(e.rot,-0.32,fe),lerp(e.rot*0.6,0,fe),lerp(e.rot,0,fe));
+    const s=Math.max(0.01,a)*(1+0.06*Math.sin(t*3+e.delay*5));
+    e.m.scale.setScalar(s);e.m.material.opacity=a;
+  }
+  const tp=eob(seg(t,0,0.5));title.scale.setScalar(Math.max(0.01,tp));title.material.opacity=eoc(seg(t,0,0.4));
+  const rp2=eob(seg(t,8.6,9.0));reply.scale.setScalar(Math.max(0.01,rp2));reply.material.opacity=eoc(seg(t,8.6,8.9));
+  const fp=eob(seg(t,10.15,10.6));fin.scale.setScalar(Math.max(0.01,fp));fin.material.opacity=eoc(seg(t,10.15,10.45));
+  renderer.render(scene,camera);
+}
+window.renderAt=async(t)=>{draw(t)};
+draw(0);
+window.__ready=true;
+</script></body></html>
