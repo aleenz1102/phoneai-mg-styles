@@ -27,6 +27,7 @@ jobs:
           node-version: '22'
       - name: Install deps + Chrome
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           npm install --no-audit --no-fund
           npx --yes @puppeteer/browsers install chrome@stable --path "$RUNNER_TEMP/chrome"
           echo "MG_CHROME=$(find $RUNNER_TEMP/chrome -name chrome -type f | head -1)" >> $GITHUB_ENV
