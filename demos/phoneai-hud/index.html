@@ -38,7 +38,9 @@ function textPlane(text,w,h,color='#ffffff',bg=null,fontPx=100){
   const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);
   const g=c.getContext('2d');
   if(bg){g.fillStyle=bg;g.beginPath();g.roundRect(0,0,c.width,c.height,42);g.fill();}
-  g.font=`900 ${fontPx}px Montserrat, Arial`;g.textAlign='center';g.textBaseline='middle';
+  let fs=fontPx; g.font=`900 ${fs}px Montserrat, Arial`;
+  while(g.measureText(text).width>c.width*0.92 && fs>12){fs-=6; g.font=`900 ${fs}px Montserrat, Arial`;}
+  g.textAlign='center';g.textBaseline='middle';
   g.shadowColor='rgba(45,212,191,.8)';g.shadowBlur=18;g.fillStyle=color;g.fillText(text,c.width/2,c.height/2+4);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));
@@ -60,7 +62,7 @@ for(const P of PILES){
   const grp=new THREE.Group();grp.position.set(P.x,-0.7,0.4);
   const col=new THREE.Color(P.c);
   const pts=[];
-  const W2=2.35,H2=1.75,L=0.55;
+  const W2=2.95,H2=2.15,L=0.65;
   for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
     pts.push(new THREE.Vector3(sx*W2,sy*H2,0),new THREE.Vector3(sx*(W2-L),sy*H2,0));
     pts.push(new THREE.Vector3(sx*W2,sy*H2,0),new THREE.Vector3(sx*W2,sy*(H2-L*0.68),0));
@@ -77,20 +79,20 @@ const subjects=[['Cake tomorrow?','Customer · today',0],['Price list','Supplier
 const accents=['#e84a3c','#f2a81d','#7a8aa0'];
 const emails=[];
 subjects.forEach((s,i)=>{
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(2.3,1.44),new THREE.MeshBasicMaterial({map:emailTex(s[0],s[1],accents[s[2]]),transparent:true}));
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(3.1,1.95),new THREE.MeshBasicMaterial({map:emailTex(s[0],s[1],accents[s[2]]),transparent:true}));
   const P=PILES[s[2]];const slot=i%3;
   const start=new THREE.Vector3(-5.6+(R()-0.5)*2.4, 1.9+(R()-0.5)*2.6, -1-R()*2);
-  const end=new THREE.Vector3(P.x+(slot-1)*0.42, -1.35+Math.floor(i/3)*0.42, 0.2+slot*0.12);
+  const end=new THREE.Vector3(P.x+(slot-1)*0.55, -1.5+Math.floor(i/3)*0.52, 0.2+slot*0.14);
   scene.add(m);
   emails.push({m,start,end,delay:2.3+i*0.5,dur:1.9,rot:(R()-0.5)*0.9});
 });
 // title / reply / final labels
 const title=textPlane('TOO MANY EMAILS?',7.5,1.0,'#ffc91f');title.position.set(0,4.35,-1);scene.add(title);
-const reply=textPlane('AI DRAFT — YOU SEND',6.4,0.85,'#7CFFB2');reply.position.set(0,-3.15,0.5);scene.add(reply);
-const fin=textPlane('3 PILES. DONE.',7.2,1.05,'#ffffff');fin.position.set(0,3.55,-0.5);scene.add(fin);
+const reply=textPlane('AI DRAFT — YOU SEND',6.4,0.85,'#7CFFB2');reply.position.set(0,-2.8,0.5);scene.add(reply);
+const fin=textPlane('3 PILES. DONE.',7.2,1.05,'#ffffff');fin.position.set(0,3.25,-0.5);scene.add(fin);
 const V=new THREE.Vector3();
 function draw(t){
-  camera.position.set(Math.sin(t*0.35)*0.5, lerp(3.7,3.0,eoc(seg(t,0,11))), lerp(13,11.2,eoc(seg(t,0,11))));
+  camera.position.set(Math.sin(t*0.35)*0.5, lerp(3.7,3.1,eoc(seg(t,0,11))), lerp(11.8,10.0,eoc(seg(t,0,11))));
   camera.lookAt(0,0.5,-1);
   grid.position.z=-7+((t*1.1)%1);
   const pts=scene.getObjectByName('particles'); if(pts)pts.rotation.y=t*0.02;

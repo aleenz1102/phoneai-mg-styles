@@ -75,7 +75,7 @@ function draw(t){
   // title: question -> transformed at end? keep title, final panel separate
   const tp=eob(seg(t,0,0.5));
   title.style.transform=`translateX(-50%) scale(${Math.max(0.01,tp)})`;
-  title.style.opacity=eoc(seg(t,0,0.4));
+  title.style.opacity=eoc(seg(t,0,0.4))*(1-seg(t,10.1,10.5));
   // mails: appear messy left, fly to pile stacks right
   for(const m of mailEls){
     const appear=eob(seg(t,0.25+m.i*0.14,0.6+m.i*0.14));

@@ -29,7 +29,7 @@ function ground(){
   }
 }
 function envelopeAt(u,v,z,rot,scale,col){
-  const [cx,cy]=iso(u,v); const w=64*scale,hh=40*scale;
+  const [cx,cy]=iso(u,v); const w=78*scale,hh=48*scale;
   x.save();x.translate(cx,cy-z);x.rotate(rot);x.scale(1,0.62);
   x.fillStyle=col;x.strokeStyle='rgba(6,10,20,.55)';x.lineWidth=2;
   x.beginPath();x.roundRect(-w/2,-hh/2,w,hh,6);x.fill();x.stroke();
@@ -57,7 +57,7 @@ function draw(t){
   // bg gradient
   const g=x.createLinearGradient(0,0,0,720);g.addColorStop(0,'#0d1830');g.addColorStop(1,'#070d1a');
   x.fillStyle=g;x.fillRect(0,0,1280,720);
-  const push=1+0.05*seg(t,0,11.5);
+  const push=1.14+0.05*seg(t,0,11.5);
   x.save();x.translate(640,360);x.scale(push,push);x.translate(-640,-360);
   ground();
   // inbox tower (messy stack) left
@@ -83,7 +83,7 @@ function draw(t){
     const lift=Math.sin(ep*Math.PI)*130;
     const visible=seg(t,0.5,1.2);
     if(visible<=0)continue;
-    envelopeAt(u,v,e.sz*(1-ep)*10+lift+86, e.rot*(1-ep), 0.8+0.25*ep, '#f4f7fb');
+    envelopeAt(u,v,e.sz*(1-ep)*10+lift+86, e.rot*(1-ep), 1.1+0.3*ep, '#f4f7fb');
   }
   // collect labels pop when pile done
   PILES.forEach((P,i)=>{
@@ -100,7 +100,7 @@ function draw(t){
   if(fp>0){x.save();x.translate(640,668);x.scale(fp,fp);x.fillStyle='#ffc91f';x.font='900 54px Montserrat, Arial';x.fillText('3 PILES. DONE.',0,0);x.restore();}
   // reply chip beat
   const rp=eob(seg(t,8.5,8.9));
-  if(rp>0){x.save();x.translate(640,650);x.scale(rp,rp);x.fillStyle='#2ea36b';x.beginPath();x.roundRect(-250,-30,500,58,29);x.fill();x.fillStyle='#fff';x.font='800 30px Montserrat, Arial';x.fillText('AI DRAFT READY — YOU SEND',0,10);x.restore();}
+  if(rp>0){x.save();x.globalAlpha=1-seg(t,10.05,10.4);x.translate(640,600);x.scale(rp,rp);x.fillStyle='#2ea36b';x.beginPath();x.roundRect(-250,-30,500,58,29);x.fill();x.fillStyle='#fff';x.font='800 30px Montserrat, Arial';x.fillText('AI DRAFT READY — YOU SEND',0,10);x.restore();}
 }
 window.renderAt=async(t)=>{draw(t)};
 window.__ready=true;
